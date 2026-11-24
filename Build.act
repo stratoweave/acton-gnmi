@@ -8,7 +8,7 @@ dependencies = {
     ),
     "yang": (
         repo_url="https://github.com/stratoweave/acton-yang.git",
-        url="https://github.com/stratoweave/acton-yang/archive/1f1b865cdadcbe880e8a0fa995c901bc54f87d75.zip",
-        hash="N-V-__8AAFSeKwBP-s07UaV3MX2VZbnz2HAjUGU2LjERcVqN"
+        url="https://github.com/stratoweave/acton-yang/archive/0b056d7b99715f4289b7825be2777e57b16d4470.zip",
+        hash="N-V-__8AAF7HKwB4viU4UQD67vNBFMeb3AXGq3PBrFHyvAdZ"
     )
 }
