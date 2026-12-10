@@ -128,6 +128,31 @@ def _test_pack_get_request():
     r = proto.GetRequest(prefix, paths, proto.STATE, proto.PROTO, models)
     testing.assertEqual(r.pack(), _get_request(r))
 
+def _test_pack_nul():
+    # protobuf-c takes string fields as C strings, so a NUL raises instead of
+    # cutting the field short
+    def raised(r: proto.GetRequest) -> str:
+        try:
+            r.pack()
+        except ValueError as e:
+            return e.error_message
+        return "no ValueError"
+
+    def request(prefix: proto.Path, paths: list[proto.Path], models: list[proto.ModelData]) -> proto.GetRequest:
+        return proto.GetRequest(prefix, paths, proto.STATE, proto.PROTO, models)
+
+    good = proto.Path([proto.PathElem("interfaces", [])], "openconfig", "dev1")
+    path = "gNMI path contains a NUL byte"
+    testing.assertEqual(raised(request(proto.Path([], "open\x00config", "dev1"), [], [])), path)
+    testing.assertEqual(raised(request(proto.Path([], "openconfig", "dev\x001"), [], [])), path)
+    testing.assertEqual(raised(request(good, [proto.Path([proto.PathElem("inter\x00face", [])])], [])), path)
+    testing.assertEqual(raised(request(good, [proto.Path([proto.PathElem("interface", [("na\x00me", "eth0")])])], [])), path)
+    testing.assertEqual(raised(request(good, [proto.Path([proto.PathElem("interface", [("name", "eth\x000")])])], [])), path)
+    model = "gNMI model data contains a NUL byte"
+    testing.assertEqual(raised(request(good, [], [proto.ModelData("openconfig\x00", "OpenConfig", "3.0.0")])), model)
+    testing.assertEqual(raised(request(good, [], [proto.ModelData("openconfig", "Open\x00Config", "3.0.0")])), model)
+    testing.assertEqual(raised(request(good, [], [proto.ModelData("openconfig", "OpenConfig", "3.0\x00.0")])), model)
+
 # Messages with many repeated fields, unpacked, converted and packed again
 # and again, so that a test run spans many collections. The tests check
 # every converted field, so an object that a collection freed while the
