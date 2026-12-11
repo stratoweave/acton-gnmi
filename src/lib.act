@@ -10,27 +10,27 @@ actor Client(cap: net.TCPConnectCap, target: str, on_connect: action(Client) -> 
     logh = logging.Handler("gnmi.Client")
     logger = logging.Logger(logh)
 
-    def _on_connect(channel: grpc.Channel):
+    def _channel_connected(channel: grpc.Channel):
         on_connect(self)
-    def _on_error(channel: grpc.Channel, error: str):
+    def _channel_failed(channel: grpc.Channel, error: str):
         on_error(self, error)
 
     creds = None if insecure else grpc.TlsChannelCredentials()
 
     additional_headers: dict[str, str] = {"username": basic_creds.0, "password": basic_creds.1} if basic_creds is not None else {}
 
-    channel = grpc.Channel(cap, target, [], creds, None, _on_connect, _on_error, logh, tls_verify)
+    channel = grpc.Channel(cap, target, [], creds, None, _channel_connected, _channel_failed, logh, tls_verify)
 
     def capabilities(on_response: action(proto.CapabilityResponse) -> None):
-        def _on_response(channel: grpc.Channel, response: bytes) -> None:
+        def _response_received(channel: grpc.Channel, response: bytes) -> None:
             logger.debug('Received raw gRPC message', {'message': response})
             decoded_response: proto.CapabilityResponse = proto.unpack_CapabilityResponse(response)
             on_response(decoded_response)
 
-        channel.unary_unary('/gnmi.gNMI/Capabilities', b'', _on_response, additional_headers=additional_headers)
+        channel.unary_unary('/gnmi.gNMI/Capabilities', b'', _response_received, additional_headers=additional_headers)
 
     def get(on_response: action(proto.GetResponse) -> None, prefix: proto.Path, path: list[proto.Path], type: int):
-        def _on_response(channel: grpc.Channel, response: bytes) -> None:
+        def _response_received(channel: grpc.Channel, response: bytes) -> None:
             logger.debug('Received raw gRPC message', {'message': response})
 
             decoded_response: proto.GetResponse = proto.unpack_GetResponse(response)
@@ -41,16 +41,16 @@ actor Client(cap: net.TCPConnectCap, target: str, on_connect: action(Client) -> 
 
         request = proto.GetRequest(prefix, path, type, encoding, use_models)
 
-        channel.unary_unary('/gnmi.gNMI/Get', request.pack(), _on_response, additional_headers=additional_headers)
+        channel.unary_unary('/gnmi.gNMI/Get', request.pack(), _response_received, additional_headers=additional_headers)
 
     def set():
-        def _on_response(channel: grpc.Channel, response: bytes) -> None:
+        def _response_received(channel: grpc.Channel, response: bytes) -> None:
             logger.debug('Received raw gRPC message', {'message': response})
 
-        channel.unary_unary('/gnmi.gNMI/Set', b'', _on_response, additional_headers=additional_headers)
+        channel.unary_unary('/gnmi.gNMI/Set', b'', _response_received, additional_headers=additional_headers)
 
     def subscribe(on_response: action(proto.SubscribeResponse) -> None, prefix: proto.Path, paths: list[proto.Path], mode: int, stream_mode: int, sample_interval):
-        def _on_response(channel: grpc.Channel, response: bytes) -> None:
+        def _response_received(channel: grpc.Channel, response: bytes) -> None:
             logger.debug('Received raw gRPC message', {'message': response})
 
             decoded_response: proto.SubscribeResponse = proto.unpack_SubscribeResponse(response)
@@ -68,7 +68,7 @@ actor Client(cap: net.TCPConnectCap, target: str, on_connect: action(Client) -> 
 
         request = proto.SubscribeRequest(proto.SubscriptionList(prefix, subscriptions, qos, mode, allow_aggregation, use_models, encoding, updates_only))
         payload: bytes = request.pack()
-        channel.stream_stream('/gnmi.gNMI/Subscribe', [request.pack()], _on_response, additional_headers=additional_headers)
+        channel.stream_stream('/gnmi.gNMI/Subscribe', [request.pack()], _response_received, additional_headers=additional_headers)
 
     def __startup__():
         if log_handler is not None:
@@ -94,24 +94,24 @@ actor main(env):
             password = env.argv[4]
             basic_creds = (username, password)
 
-        def on_connect(c: Client):
+        def connected(c: Client):
             print("Client connected", target)
             #c.set()
-            def _on_capability_response(response: proto.CapabilityResponse):
+            def _capability_response_received(response: proto.CapabilityResponse):
                 print(response)
-            def _on_get_response(response: proto.GetResponse):
+            def _get_response_received(response: proto.GetResponse):
                 print(response)
-            def _on_subscribe_response(response: proto.SubscribeResponse):
+            def _subscribe_response_received(response: proto.SubscribeResponse):
                 print(response)
-            c.capabilities(_on_capability_response)
-            c.get(_on_get_response, proto.Path([proto.PathElem('openconfig-interfaces:interfaces', []), proto.PathElem('interface', [])]), [proto.Path([proto.PathElem('state', [])])], proto.ALL)
-            c.subscribe(_on_subscribe_response, proto.Path([proto.PathElem('openconfig-interfaces:interfaces', []), proto.PathElem('interface', [])]), [proto.Path([proto.PathElem('state', [])])], proto.STREAM, proto.SAMPLE, 5000000000)
-            #c.subscribe(_on_subscribe_response, proto.Path([proto.PathElem('openconfig-interfaces:interfaces', []), proto.PathElem('interface', []), proto.PathElem('state', [])]), [proto.Path([proto.PathElem('counters', []), proto.PathElem('in-pkts', [])]), proto.Path([proto.PathElem('counters', []), proto.PathElem('out-pkts', [])])], proto.STREAM, proto.SAMPLE, 5000000000)
-            #c.subscribe(_on_subscribe_response, proto.Path([proto.PathElem('openconfig-interfaces:interfaces', []), proto.PathElem('interface', []), proto.PathElem('state', [])]), [proto.Path([proto.PathElem('asdvhliuhdv', [])])], proto.STREAM, proto.SAMPLE, 5000000000)
-        def on_error(c: Client, e: str):
+            c.capabilities(_capability_response_received)
+            c.get(_get_response_received, proto.Path([proto.PathElem('openconfig-interfaces:interfaces', []), proto.PathElem('interface', [])]), [proto.Path([proto.PathElem('state', [])])], proto.ALL)
+            c.subscribe(_subscribe_response_received, proto.Path([proto.PathElem('openconfig-interfaces:interfaces', []), proto.PathElem('interface', [])]), [proto.Path([proto.PathElem('state', [])])], proto.STREAM, proto.SAMPLE, 5000000000)
+            #c.subscribe(_subscribe_response_received, proto.Path([proto.PathElem('openconfig-interfaces:interfaces', []), proto.PathElem('interface', []), proto.PathElem('state', [])]), [proto.Path([proto.PathElem('counters', []), proto.PathElem('in-pkts', [])]), proto.Path([proto.PathElem('counters', []), proto.PathElem('out-pkts', [])])], proto.STREAM, proto.SAMPLE, 5000000000)
+            #c.subscribe(_subscribe_response_received, proto.Path([proto.PathElem('openconfig-interfaces:interfaces', []), proto.PathElem('interface', []), proto.PathElem('state', [])]), [proto.Path([proto.PathElem('asdvhliuhdv', [])])], proto.STREAM, proto.SAMPLE, 5000000000)
+        def failed(c: Client, e: str):
             print("Error:", e)
 
-        client = Client(net.TCPConnectCap(net.TCPCap(net.NetCap(env.cap))), target, on_connect, on_error, insecure=insecure, log_handler=logh, tls_verify=False, basic_creds=basic_creds)
+        client = Client(net.TCPConnectCap(net.TCPCap(net.NetCap(env.cap))), target, connected, failed, insecure=insecure, log_handler=logh, tls_verify=False, basic_creds=basic_creds)
 
         #prefix: /openconfig-interfaces:interfaces/interface/state
         #paths:
