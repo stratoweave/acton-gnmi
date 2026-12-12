@@ -3,8 +3,8 @@ fingerprint = 0x21c13a9a49111a8a
 dependencies = {
     "grpc": (
         repo_url="https://github.com/actonlang/acton-grpc.git",
-        url="https://github.com/actonlang/acton-grpc/archive/c375556e77a35407cd189309a2b06dfb9255a947.zip",
-        hash="N-V-__8AAHkiAACcxO-jEkNHZFsBxZbHvGGZItBYWu5eDLGG"
+        url="https://github.com/actonlang/acton-grpc/archive/67d046fb8ec4ec61549ee0965cc7f1719cad2634.zip",
+        hash="N-V-__8AAHsiAAA4SpqEWJJMkylE1PerVEa4rSZRSZhZIxyF"
     ),
     "yang": (
         repo_url="https://github.com/stratoweave/acton-yang.git",
