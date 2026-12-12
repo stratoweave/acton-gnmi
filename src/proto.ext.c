@@ -16,6 +16,11 @@ struct ProtobufCAllocator gnmi_acton_alloc = { gnmi_acton_malloc_cb, gnmi_acton_
 
 static struct B_ValueError gnmi_invalid_message_error =
     STATIC_EXCEPTION(B_ValueError, "Invalid gNMI message");
+// protobuf-c takes string fields as C strings, which end at a NUL
+static struct B_ValueError gnmi_path_nul_error =
+    STATIC_EXCEPTION(B_ValueError, "gNMI path contains a NUL byte");
+static struct B_ValueError gnmi_model_data_nul_error =
+    STATIC_EXCEPTION(B_ValueError, "gNMI model data contains a NUL byte");
 
 
 void gnmiQ_protoQ___ext_init__() {
@@ -27,8 +32,8 @@ void gnmiQ_protoQ___ext_init__() {
 // are filled, so the stores into them need none.
 int path_acton_to_proto(Gnmi__Path *proto_path, gnmiQ_protoQ_Path acton_path) {
 
-    ACTON_STORE(proto_path, proto_path->origin, (char*)fromB_str(acton_path->origin));
-    ACTON_STORE(proto_path, proto_path->target, (char*)fromB_str(acton_path->target));
+    ACTON_STORE(proto_path, proto_path->origin, (char*)actStrToCString(acton_path->origin, &gnmi_path_nul_error));
+    ACTON_STORE(proto_path, proto_path->target, (char*)actStrToCString(acton_path->target, &gnmi_path_nul_error));
 
     size_t n_elem = acton_path->elems->length; 
     gnmiQ_protoQ_PathElem *acton_elems = (gnmiQ_protoQ_PathElem*)(acton_path->elems->data); 
@@ -40,7 +45,7 @@ int path_acton_to_proto(Gnmi__Path *proto_path, gnmiQ_protoQ_Path acton_path) {
     for (size_t i = 0; i < n_elem; ++i) {
         Gnmi__PathElem *elem = acton_malloc(sizeof(Gnmi__PathElem));
         gnmi__path_elem__init(elem);
-        elem->name = (char*)fromB_str(acton_elems[i]->name);
+        elem->name = (char*)actStrToCString(acton_elems[i]->name, &gnmi_path_nul_error);
     
         size_t n_key = acton_elems[i]->keys->length;
         elem->n_key = n_key;
@@ -51,8 +56,8 @@ int path_acton_to_proto(Gnmi__Path *proto_path, gnmiQ_protoQ_Path acton_path) {
         for (size_t j = 0; j < n_key; ++j) {
             Gnmi__PathElem__KeyEntry *key = acton_malloc(sizeof(Gnmi__PathElem__KeyEntry));
             gnmi__path_elem__key_entry__init(key);
-            key->key = (char*)fromB_str(acton_keys[j]->components[0]);
-            key->value = (char*)fromB_str(acton_keys[j]->components[1]);
+            key->key = (char*)actStrToCString((B_str)acton_keys[j]->components[0], &gnmi_path_nul_error);
+            key->value = (char*)actStrToCString((B_str)acton_keys[j]->components[1], &gnmi_path_nul_error);
             keys[j] = key;
         }
         elems[i] = elem;
@@ -152,9 +157,9 @@ B_bytes gnmiQ_protoQ_pack_GetRequest(gnmiQ_protoQ_GetRequest acton_get_request) 
         Gnmi__ModelData *model = acton_malloc(sizeof(Gnmi__ModelData));
         gnmi__model_data__init(model);
 
-        model->name = (char*)fromB_str(acton_use_models[i]->name);
-        model->organization = (char*)fromB_str(acton_use_models[i]->organization);
-        model->version = (char*)fromB_str(acton_use_models[i]->version);
+        model->name = (char*)actStrToCString(acton_use_models[i]->name, &gnmi_model_data_nul_error);
+        model->organization = (char*)actStrToCString(acton_use_models[i]->organization, &gnmi_model_data_nul_error);
+        model->version = (char*)actStrToCString(acton_use_models[i]->version, &gnmi_model_data_nul_error);
         use_models[i] = model;
     }
 
@@ -232,9 +237,9 @@ B_bytes gnmiQ_protoQ_pack_SubscribeRequest(gnmiQ_protoQ_SubscribeRequest acton_s
             Gnmi__ModelData *model = acton_malloc(sizeof(Gnmi__ModelData));
             gnmi__model_data__init(model);
 
-            model->name = (char*)fromB_str(acton_use_models[i]->name);
-            model->organization = (char*)fromB_str(acton_use_models[i]->organization);
-            model->version = (char*)fromB_str(acton_use_models[i]->version);
+            model->name = (char*)actStrToCString(acton_use_models[i]->name, &gnmi_model_data_nul_error);
+            model->organization = (char*)actStrToCString(acton_use_models[i]->organization, &gnmi_model_data_nul_error);
+            model->version = (char*)actStrToCString(acton_use_models[i]->version, &gnmi_model_data_nul_error);
             use_models[i] = model;
         }
     }
